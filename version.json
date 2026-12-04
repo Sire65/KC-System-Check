@@ -1,8 +1,8 @@
 {
-  "version": "0.10.8",
-  "note": "0.10.8: Antippen einer KC-Meldung holt die App auf dem Handy zuverlässig in den Vordergrund – vorher lief erst die Empfangsquittung übers Netz, danach ließ Android das Nach-vorne-Holen nicht mehr zu und die App blieb im Hintergrund.",
+  "version": "0.10.9",
+  "note": "0.10.9: Kein Dauer-Gelb mehr bei „Köcheclub-App Notfall-Paket veraltet“ – die Club-App baut das Paket bei geänderten Daten nur noch alle 3 Stunden und nachts gar nicht neu; der System Check rechnet jetzt mit diesem Takt (tagsüber gelb ab 4½ Std., nachts ab 7 Std.) statt mit 45 Minuten.",
   "channel": "stable",
   "installSekunden": 5,
   "verbindlich": true,
-  "notes": "0.10.8: Antippen einer KC-Meldung holt die App auf dem Handy zuverlässig in den Vordergrund – vorher lief erst die Empfangsquittung übers Netz, danach ließ Android das Nach-vorne-Holen nicht mehr zu und die App blieb im Hintergrund."
+  "notes": "0.10.9: Kein Dauer-Gelb mehr bei „Köcheclub-App Notfall-Paket veraltet“ – die Club-App baut das Paket bei geänderten Daten nur noch alle 3 Stunden und nachts gar nicht neu; der System Check rechnet jetzt mit diesem Takt (tagsüber gelb ab 4½ Std., nachts ab 7 Std.) statt mit 45 Minuten."
 }

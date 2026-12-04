@@ -1,5 +1,5 @@
 import test from'node:test';import assert from'node:assert/strict';import fs from'node:fs';
-import{clubNotbetriebBewerten,STAND_WARN_MIN}from'../js/club-notbetrieb.js';
+import{clubNotbetriebBewerten,STAND_WARN_MIN,STAND_WARN_NACHT_MIN,standGrenzeMin}from'../js/club-notbetrieb.js';
 
 const jetzt=Date.parse('2026-10-02T18:40:00Z');
 const konfig={modus:'auto',url:'https://ersatz.example'};
@@ -22,4 +22,25 @@ test('module is wired, configured and fetches directly (works while Supabase is 
   const s=fs.readFileSync('js/club-notbetrieb.js','utf8');
   assert.doesNotMatch(s,/apiToken|sessionToken|Authorization/);
   assert.match(s,/credentials:"omit"/);
+});
+
+// KCSC-NOTPAKET-TAKT (0.10.9): Grenze folgt dem Bau-Takt der Club-App (≤ 180 Min. tagsüber, nachts nur zum neuen Tag)
+test('Takt: 2½ Std. altes Paket am Tag ist kein Befund (gedrosselter Lauf bestätigt nicht)',()=>{
+  const tag=Date.parse('2026-12-04T19:17:00Z'),stand='2026-12-04T16:54:01Z';
+  assert.equal(clubNotbetriebBewerten({konfig,worker:{...frisch,stand},server:true,jetzt:tag}).status,'healthy');
+});
+test('Takt: tagsüber gelb nach mehr als 4½ Std.',()=>{
+  const tag=Date.parse('2026-12-04T14:00:00Z');assert.equal(standGrenzeMin(tag),STAND_WARN_MIN);
+  const alt=new Date(tag-(STAND_WARN_MIN+1)*60000).toISOString();
+  assert.equal(clubNotbetriebBewerten({konfig,worker:{...frisch,stand:alt},server:true,jetzt:tag}).status,'warning');
+});
+test('Takt: nachts (Berlin) längere Grenze – Paket von 00:09 ist um 06:05 noch in Ordnung',()=>{
+  const morgen=Date.parse('2026-12-04T05:05:00Z'); // 06:05 Berlin
+  assert.equal(standGrenzeMin(morgen),STAND_WARN_NACHT_MIN);
+  assert.equal(clubNotbetriebBewerten({konfig,worker:{...frisch,stand:'2026-12-03T23:09:00Z'},server:true,jetzt:morgen}).status,'healthy');
+  const alt=new Date(morgen-(STAND_WARN_NACHT_MIN+1)*60000).toISOString();
+  assert.equal(clubNotbetriebBewerten({konfig,worker:{...frisch,stand:alt},server:true,jetzt:morgen}).status,'warning');
+});
+test('Takt: Grenzen bleiben endlich und Nacht > Tag (veraltete Daten werden weiter markiert)',()=>{
+  assert.ok(STAND_WARN_MIN>=240&&STAND_WARN_MIN<=360);assert.ok(STAND_WARN_NACHT_MIN>STAND_WARN_MIN&&STAND_WARN_NACHT_MIN<=480);
 });
