@@ -1,4 +1,4 @@
-const CACHE="kc-system-check-v0.10.8";
+const CACHE="kc-system-check-v0.10.9";
 const APP_PREFIX="kc-system-check-";
 const PUSH_RECEIPT_URL="https://ptblnpiroqftcvlsrhac.supabase.co/functions/v1/kc-communication-push-receipt";
 async function purgeOldCaches(){const keys=await caches.keys();await Promise.all(keys.filter(k=>k.startsWith(APP_PREFIX)&&k!==CACHE).map(k=>caches.delete(k)))}
@@ -8,6 +8,7 @@ self.addEventListener("install",event=>{event.waitUntil(caches.open(CACHE))});
 self.addEventListener("activate",event=>{event.waitUntil((async()=>{await purgeOldCaches();await self.clients.claim()})())});
 self.addEventListener("fetch",event=>{if(event.request.method!=="GET")return;const url=new URL(event.request.url);if(url.origin!==self.location.origin)return;event.respondWith(networkFirst(event.request))});
 self.addEventListener("push",event=>{event.waitUntil((async()=>{let payload={};try{payload=event.data?event.data.json():{}}catch{payload={body:event.data?event.data.text():""}}const requestId=payload?.data?.requestId||payload?.requestId||"";const title=payload?.title||payload?.subject||"KC System Check";const body=payload?.body||payload?.text||"Neue KC-Systemmeldung";await self.registration.showNotification(title,{body,tag:requestId||"kc-system-check-alert",renotify:true,requireInteraction:false,data:{requestId,url:"./"}});await sendPushReceipt(requestId,"displayed")})())});
+// 0.10.9 (KCSC-NOTPAKET-TAKT): nur Versionsstand; Änderung in js/club-notbetrieb.js.
 // 0.10.8 (KCSC-PUSH-VORDERGRUND): App beim Antippen einer Meldung sicher nach vorne holen.
 // Android/Chrome erlaubt focus()/openWindow() nur kurz nach dem Antippen. Frueher lief erst die
 // Empfangsquittung uebers Netz; danach war das Zeitfenster oft vorbei, focus() scheiterte und die

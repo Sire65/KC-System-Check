@@ -10,7 +10,14 @@ import{subscribe}from"./state.js";
 import{loadRuntimeConfig}from"./runtime-config.js";
 
 const PRUEF_MS=2*60*1000,TIMEOUT_MS=8000;
-export const STAND_WARN_MIN=45; // Club-Server bestätigt den Stand alle 15 Min.; nach 3 verpassten Läufen gelb
+// 0.10.9 (KCSC-NOTPAKET-TAKT): Grenze passend zum Bau-Takt der Club-App (Server seit 2.491.0 / 17.11.2026):
+// Zeitplan stündlich um :09; bei geänderten Daten höchstens alle 180 Min. neu gebaut; nachts (22–6 Uhr Berlin) nur einmal
+// zum neuen Tag (≈ 00:09). Ein gedrosselter Lauf bestätigt den Stand NICHT (Daten haben sich ja geändert) – der Stand darf
+// also tagsüber bis ≈ 4 Std., nachts bis ≈ 6 Std. alt sein, ohne dass etwas kaputt ist. Vorher 45 Min. → Dauer-Gelb.
+export const STAND_WARN_MIN=270;        // tagsüber: 180 Min. Abstand + bis 60 Min. bis zum nächsten :09-Lauf + 30 Min. Puffer
+export const STAND_WARN_NACHT_MIN=420;  // 22–7 Uhr Berlin: letzter Bau ≈ 00:09, nächster ≈ 06:09 + Puffer
+const berlinStunde=ms=>{try{const h=Number(new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Berlin",hour:"numeric",hourCycle:"h23"}).formatToParts(new Date(ms)).find(x=>x.type==="hour")?.value);if(Number.isFinite(h))return h}catch{}return(new Date(ms).getUTCHours()+1)%24};
+export function standGrenzeMin(jetzt=Date.now()){const h=berlinStunde(jetzt);return h>=22||h<7?STAND_WARN_NACHT_MIN:STAND_WARN_MIN}
 let letzte=null,laeuft=false,zuletzt=0;
 
 const uhr=d=>{try{return new Date(d).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})}catch{return"?"}};
@@ -31,7 +38,7 @@ export function clubNotbetriebBewerten({konfig,worker,server,jetzt=Date.now()}){
   if(server==null)return{status:"unknown",label:"NICHT GEPRÜFT",text:`Club-Server nicht geprüft · Ersatz-Server: ${bereit?standText:"nicht bereit"}.`,notbetrieb:null};
   if(modus==="aus")return{status:"warning",label:"ABGESCHALTET",text:"Normalbetrieb · Notbetrieb ist von Hand abgeschaltet (notbetrieb.json).",notbetrieb:false};
   if(!bereit)return{status:"warning",label:"PRÜFEN",text:"Normalbetrieb · Ersatz-Server antwortet nicht oder hat kein Notfall-Paket.",notbetrieb:false};
-  if(alter!=null&&alter>STAND_WARN_MIN)return{status:"warning",label:"VERALTET",text:`Normalbetrieb · Notfall-Paket veraltet: ${standText}.`,notbetrieb:false};
+  if(alter!=null&&alter>standGrenzeMin(jetzt))return{status:"warning",label:"VERALTET",text:`Normalbetrieb · Notfall-Paket veraltet: ${standText}.`,notbetrieb:false};
   return{status:"healthy",label:"BEREIT",text:`Normalbetrieb · Notbetrieb bereit, ${standText}.`,notbetrieb:false};
 }
 
