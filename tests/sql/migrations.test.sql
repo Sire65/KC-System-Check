@@ -375,6 +375,11 @@ revoke all on table public.kc_kapazitaet_probe from anon, authenticated;
 alter table public.kc_kapazitaet_probe set (autovacuum_enabled = false);
 insert into public.kc_kapazitaet_probe(wert)
   select md5(random()::text) || repeat('y', 200) from generate_series(1,60000);
+-- Ab PostgreSQL 15 veroeffentlicht eine Sitzung ihre Statistik hoechstens einmal
+-- pro Sekunde. Ohne Flush vor ANALYZE wird die Zeilenzahl spaeter doppelt
+-- gezaehlt (120000 statt 60000) und tote Zeilen erscheinen zu spaet: Der Test
+-- war auf schnellen Rechnern zufaellig rot.
+select pg_stat_force_next_flush();
 create index kc_kapazitaet_probe_idx on public.kc_kapazitaet_probe(wert);
 analyze public.kc_kapazitaet_probe;
 
@@ -389,6 +394,7 @@ end $$;
 
 -- Jede Zeile einmal aendern: alle alten Versionen werden tot
 update public.kc_kapazitaet_probe set wert = wert;
+select pg_stat_force_next_flush();
 analyze public.kc_kapazitaet_probe;
 
 do $$

@@ -87,6 +87,7 @@ end $$;
 create table public.probe_last (id bigserial primary key, txt text);
 insert into public.probe_last (txt) select 'x' from generate_series(1, 500);
 delete from public.probe_last where id % 3 = 0;
+select pg_stat_force_next_flush(); -- Statistik vor ANALYZE veroeffentlichen (PG15+)
 analyze public.probe_last;
 do $$
 declare v jsonb := db_monitor.capacity();
@@ -128,6 +129,7 @@ create table public.probe_leerraum (id bigserial primary key, fuellung text);
 insert into public.probe_leerraum (fuellung)
   select repeat('x', 400) from generate_series(1, 40000);
 delete from public.probe_leerraum where id % 2 = 0;
+select pg_stat_force_next_flush(); -- Statistik vor ANALYZE veroeffentlichen (PG15+)
 analyze public.probe_leerraum;
 do $$
 declare v jsonb := db_monitor.capacity();
