@@ -13,7 +13,7 @@ function liveData(){const x=state.live||{};return x.live&&typeof x.live==="objec
 function heartbeats(){return Array.isArray(liveData()?.heartbeats)?liveData().heartbeats:[]}
 function resultById(id){return latestResult(id)}
 function resultState(row){const s=norm(row?.status);if(s==="healthy")return{state:"ok",text:"OK"};if(s==="warning")return{state:"warn",text:"PRÜFEN"};if(s==="critical")return{state:"bad",text:"STÖRUNG"};if(s==="not_configured")return{state:"prepared",text:"VORBEREITET"};return{state:"unknown",text:"UNBEKANNT"}}
-function heartbeatState(h){
+export function heartbeatState(h){
   if(!h)return{state:"prepared",text:"TELEMETRIE VORBEREITET"};
   const age=ageMs(h?.measured_at||h?.received_at),raw=String(h?.status||"").toUpperCase();
   if(age===null||age>FRESH_MS)return{state:"idle",text:`NICHT AKTIV · ${ageText(age)}`};
@@ -56,9 +56,9 @@ function moneyButlerState(h){
   }
   const bits=["OK"];if(transfer)bits.push(`Übergabe ${transfer}`);if(fillPercent!==null)bits.push(`Füllstand ${Math.round(fillPercent)} %`);else if(fill)bits.push(`Füllung ${fill}`);bits.push(age);return{state:"ok",text:bits.join(" · ")};
 }
-function latestMatches(rx){
+function latestMatches(rx,list=heartbeats()){
   const map=new Map();
-  for(const h of heartbeats()){
+  for(const h of list){
     if(!rx.test(String(h?.program_id||"")))continue;
     const key=String(h?.instance_id||h?.source_id||h?.program_id||"");
     const old=map.get(key);
@@ -75,7 +75,7 @@ function withRegisterConflict(base,slot,conflicts,active){
   if(base.state==="bad")return base;
   return active?{state:"bad",text:`STÖRUNG · doppelte aktive Zuordnung · ${base.text}`}:{state:"warn",text:`PRÜFEN · doppelte aktive Zuordnung · ${base.text}`};
 }
-function readiness(components,active){
+export function readiness(components,active){
   const measured=components.filter(c=>!["prepared","unknown"].includes(c.state));
   const missing=components.length-measured.length;
   const bad=measured.filter(c=>c.state==="bad").length;
@@ -90,6 +90,21 @@ function readiness(components,active){
   else text=`BEREIT · ${components.length}/${components.length} messbar`;
   return{text,measured:measured.length,total:components.length,missing,bad,warn,idle};
 }
+// Reine Bewertung der neun Marktkomponenten. render() zeigt nur an; Tests
+// (tests/market-mode.test.js) pruefen genau diese Funktion, keine Nachbildung.
+export function evaluateMarket({active,heartbeats:list=heartbeats(),result=resultById}={}){
+  const supabase=resultState(result("kc_core"));
+  const neon=resultState(result("neon"));
+  const mirror=resultState(result("mirror"));
+  const managers=latestMatches(/manager/i,list),manager=heartbeatState(managers[0]||null);
+  const kassen=latestMatches(/kasse|markt|pos/i,list),assigned=stableCashRegisterSlots(kassen),conflicts=activeConflictSlots(assigned);
+  const kasse1=withRegisterConflict(heartbeatState(assigned.slots[0]),1,conflicts,active),kasse2=withRegisterConflict(heartbeatState(assigned.slots[1]),2,conflicts,active);
+  const routers=latestMatches(/router|gateway|internet|network|netz/i,list),router=routerState(routers[0]||null);
+  const printers=latestMatches(/printer|bondruck|receipt|tm[-_]?t88/i,list),printer=printerState(printers[0]||null);
+  const butlers=latestMatches(/money[-_ ]?butler|cash[-_ ]?butler/i,list),butler=moneyButlerState(butlers[0]||null);
+  const components=[supabase,neon,mirror,manager,kasse1,kasse2,router,printer,butler];
+  return{supabase,neon,mirror,manager,kasse1,kasse2,router,printer,butler,conflicts,assigned,printers,components,ready:readiness(components,active)};
+}
 function row(label,value,strong=false){const d=document.createElement("div");d.className="kc-ops-fact";const a=document.createElement("span");a.className="muted";a.textContent=label;const b=document.createElement("span");if(strong)b.className="kc-ops-ready";b.textContent=value;d.append(a,b);return d}
 function ensureBox(host){let box=host.querySelector("#marketModeInfo");if(box)return box;box=document.createElement("div");box.id="marketModeInfo";box.className="kc-ops-facts";box.style.marginTop="10px";host.appendChild(box);return box}
 function render(){
@@ -101,17 +116,7 @@ function render(){
   box.append(row("Marktbetrieb",`${phase} · ${MARKET_LABEL}`));
   if(now>=MARKET_END){const note=document.createElement("div");note.className="muted small";note.textContent="Die Marktkomponenten werden außerhalb des Marktzeitraums nicht als Pflichtbetrieb bewertet.";box.append(note);return}
 
-  const supabase=resultState(resultById("kc_core"));
-  const neon=resultState(resultById("neon"));
-  const mirror=resultState(resultById("mirror"));
-  const managers=latestMatches(/manager/i),manager=heartbeatState(managers[0]||null);
-  const kassen=latestMatches(/kasse|markt|pos/i),assigned=stableCashRegisterSlots(kassen),conflicts=activeConflictSlots(assigned);
-  const kasse1=withRegisterConflict(heartbeatState(assigned.slots[0]),1,conflicts,active),kasse2=withRegisterConflict(heartbeatState(assigned.slots[1]),2,conflicts,active);
-  const routers=latestMatches(/router|gateway|internet|network|netz/i),router=routerState(routers[0]||null);
-  const printers=latestMatches(/printer|bondruck|receipt|tm[-_]?t88/i),printer=printerState(printers[0]||null);
-  const butlers=latestMatches(/money[-_ ]?butler|cash[-_ ]?butler/i),butler=moneyButlerState(butlers[0]||null);
-  const components=[supabase,neon,mirror,manager,kasse1,kasse2,router,printer,butler];
-  const ready=readiness(components,active);
+  const{supabase,neon,mirror,manager,kasse1,kasse2,router,printer,butler,conflicts,assigned,printers,ready}=evaluateMarket({active});
   box.append(row("Marktbereitschaft",ready.text,true));
 
   box.append(row("Supabase",supabase.text));

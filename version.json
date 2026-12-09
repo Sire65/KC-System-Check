@@ -1,8 +1,8 @@
 {
-  "version": "0.10.8",
-  "note": "0.10.8: Antippen einer KC-Meldung holt die App auf dem Handy zuverlässig in den Vordergrund – vorher lief erst die Empfangsquittung übers Netz, danach ließ Android das Nach-vorne-Holen nicht mehr zu und die App blieb im Hintergrund.",
+  "version": "0.10.9",
+  "note": "0.10.9: Marktbereitschaft (9 Komponenten) ist jetzt durch automatische Tests abgesichert. Eine manuelle Sicherung, die älter als 7 Tage ist, wird im Bereich Backup & Sicherheit deutlich als VERALTET markiert – ohne Alarm, die Ampel bleibt unverändert.",
   "channel": "stable",
   "installSekunden": 5,
   "verbindlich": true,
-  "notes": "0.10.8: Antippen einer KC-Meldung holt die App auf dem Handy zuverlässig in den Vordergrund – vorher lief erst die Empfangsquittung übers Netz, danach ließ Android das Nach-vorne-Holen nicht mehr zu und die App blieb im Hintergrund."
+  "notes": "0.10.9: Marktbereitschaft (9 Komponenten) ist jetzt durch automatische Tests abgesichert. Eine manuelle Sicherung, die älter als 7 Tage ist, wird im Bereich Backup & Sicherheit deutlich als VERALTET markiert – ohne Alarm, die Ampel bleibt unverändert."
 }
